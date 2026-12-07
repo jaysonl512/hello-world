@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=32';
-import * as G from './game.js?v=32';
-import * as S from './spotify.js?v=32';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=33';
+import * as G from './game.js?v=33';
+import * as S from './spotify.js?v=33';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -34,10 +34,11 @@ const ua = navigator.userAgent;
 const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isIOS = isIPad || /iPhone|iPod/i.test(ua);
 const iosDevice = isIPad ? 'iPad' : 'iPhone';
-// Opened from a Home Screen icon: already full screen, so the button isn't needed.
+// Opened from an iPhone/iPad Home Screen icon: already full screen, so the button isn't needed.
+// (An installed app on a computer, like a Chrome app, runs in a window and still needs it.)
 const isHomeScreenApp = () =>
   navigator.standalone === true || ['standalone', 'fullscreen'].some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches);
-const showFullscreenButton = () => !isHomeScreenApp();
+const showFullscreenButton = () => !(isIOS && isHomeScreenApp());
 const fullscreenEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 
 function toggleFullscreen() {

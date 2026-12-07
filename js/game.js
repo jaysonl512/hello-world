@@ -13,7 +13,7 @@
 //  - No-token mode (settings.tokens === false) drops tokens and steals entirely: players just
 //    build their timelines.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=32';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=33';
 
 export const STEAL_COST = 3;
 
