@@ -10,8 +10,10 @@
 //    card from any other player's timeline
 //    who has at least 2 cards (a player's last card is safe).
 //  - First to the target number of cards wins.
+//  - No-token mode (settings.tokens === false) drops tokens and steals entirely: players just
+//    build their timelines.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=31';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=32';
 
 export const STEAL_COST = 3;
 
@@ -38,7 +40,7 @@ export function deckFor(decades) {
 
 // `exclude` lists songs already heard (e.g. in the game before a rematch). If too few songs
 // would be left, the whole pool is used again so the game can still be played.
-export function newGame({ names, target, startTokens, decades, exclude = [] }) {
+export function newGame({ names, target, startTokens, decades, tokens = true, exclude = [] }) {
   const pool = deckFor(decades);
   // Enough for every player to reach the target, plus their starting cards.
   const minCards = target * names.length + names.length;
@@ -48,8 +50,8 @@ export function newGame({ names, target, startTokens, decades, exclude = [] }) {
   const deck = shuffle(unheard.length >= minCards ? unheard : pool);
   const state = {
     version: 2,
-    settings: { target, startTokens, decades },
-    players: names.map((name) => ({ name, timeline: [deck.pop()], tokens: startTokens })),
+    settings: { target, startTokens: tokens ? startTokens : 0, decades, tokens },
+    players: names.map((name) => ({ name, timeline: [deck.pop()], tokens: tokens ? startTokens : 0 })),
     deck,
     current: Math.floor(Math.random() * names.length),
     turn: null,
@@ -63,7 +65,11 @@ export function newGame({ names, target, startTokens, decades, exclude = [] }) {
 export const MIN_CARDS_TO_STEAL_FROM = 2;
 export const stealableFrom = (p) => p.timeline.length >= MIN_CARDS_TO_STEAL_FROM;
 
+// Games saved before no-token mode existed always had tokens.
+export const tokensOn = (state) => state.settings.tokens !== false;
+
 export const canSteal = (state) =>
+  tokensOn(state) &&
   state.players[state.current].tokens >= STEAL_COST &&
   state.players.some((p, i) => i !== state.current && stealableFrom(p));
 
@@ -166,7 +172,7 @@ function checkWinner(state) {
 // Naming artist + title earns a token regardless of whether the placement was right.
 export function toggleNamed(state) {
   const { turn, current } = state;
-  if (turn?.phase !== 'reveal') return state;
+  if (turn?.phase !== 'reveal' || !tokensOn(state)) return state;
   const named = !turn.named;
   const next = updatePlayer(state, current, (p) => ({ ...p, tokens: p.tokens + (named ? 1 : -1) }));
   return { ...next, turn: { ...turn, named } };

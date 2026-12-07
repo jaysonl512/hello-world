@@ -302,6 +302,8 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 /* ---------- Game layout ---------- */
 .game {
   min-height: 100vh;
+  /* Fill the visible screen (minus the notch and home bar areas the body already pads for). */
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   max-width: 100vw;
   overflow-x: hidden;
   display: flex;
@@ -314,7 +316,7 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 .tools { display: flex; gap: 0.4rem; margin-left: auto; }
 
 /* ---------- The table: every player's seat and cards ---------- */
-.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 2rem; }
+.board { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 2rem; }
 .table {
   --seat-w: 34%;
   position: relative;
@@ -523,7 +525,7 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 .music.off { padding-block: 0.7rem; }
 .status { display: flex; align-items: center; gap: 0.55rem; flex: 1 1 12rem; min-width: 0; }
 .status-main { font-weight: 600; font-size: 0.92rem; min-width: 0; }
-.status-sub { color: var(--faint); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; flex: none; }
+.status-sub { color: var(--faint); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music.playing .status-dot { background: var(--live); animation: breathe 2.4s ease-in-out infinite; }
 .music.loading .status-dot { background: var(--muted); animation: breathe 1.2s ease-in-out infinite; }
 .music.error .status-dot { background: var(--bad); }
@@ -765,6 +767,10 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 .rules { line-height: 1.6; padding-left: 1.2rem; margin: 0; color: var(--muted); }
 .rules li { margin-bottom: 0.55rem; }
 .rules li::marker { color: var(--accent); font-weight: 700; }
+.modal .hint + .rules { margin: 0.9rem 0; }
+.share-icon { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--accent); }
+.tv-tip { margin-top: 1rem; }
+.tv-tip .hint { margin: 0; }
 
 /* ---------- Winner ---------- */
 .winner { position: relative; min-height: 100vh; text-align: center; padding: 2.5rem 2vw; overflow: hidden; }
@@ -798,9 +804,26 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
 
+/* ---------- Tablets held sideways (iPad landscape, and what Screen Mirroring sends a TV) ---------- */
+/* These screens are squarer than a TV, so height runs out before width: size everything from the
+   height so the game fills the screen instead of sitting small at the top. */
+@media (orientation: landscape) and (min-height: 521px) and (max-aspect-ratio: 16/10) {
+  :root { font-size: clamp(15px, 2.1vh, 24px); --hero: min(18vw, 30vh, 320px); }
+  .board { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr); gap: 1.5rem; }
+  .stage { column-gap: 1.75rem; }
+  .table { margin: 1rem 0 1.5rem; }
+  .row { --card-w: min(11vw, 17vh, 170px, max(5vw, var(--fit))); }
+  .row:not(.active) { --card-w: min(8vw, 12vh, 120px, max(5vw, var(--fit))); }
+}
+
 /* ---------- Tablets held upright (e.g. iPad portrait) ---------- */
+/* Too narrow for the table and the record side by side, so stack them: table, then the record. */
 @media (min-width: 761px) and (orientation: portrait) {
-  :root { --hero: min(26vw, 240px); }
+  :root { font-size: clamp(15px, 2.1vw, 24px); --hero: min(30vw, 22vh, 280px); }
+  .board { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 0.5rem; }
+  .table-col { justify-self: center; width: min(100%, 46rem); }
+  .table { margin: 1rem 0 1.5rem; }
+  .stage { grid-template-columns: auto minmax(0, 26rem); column-gap: 2rem; padding: 0; }
   .row { --card-w: min(13vw, 150px, max(6vw, var(--fit))); }
   .row:not(.active) { --card-w: min(9vw, 110px, max(6vw, var(--fit))); }
 }

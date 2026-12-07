@@ -25,6 +25,9 @@ cards wins.
    spent on a later turn.
 5. First to the target (default 10 cards) wins.
 
+**No-token mode:** set *Tokens & steals* to **Off** on the setup screen to play without tokens or
+steals. Everyone just builds their timeline.
+
 ## Setup (one time, about 5 minutes)
 
 You need **Spotify Premium** for playback. Without it the game still works in silent mode,
@@ -61,9 +64,12 @@ to do this once per browser.
 Music always plays on the device the game is open on. Choose where the sound goes on that
 device, not in the game.
 
-**From a phone (iPhone or Android).** Songs play through the Spotify app on the phone, so keep
-Spotify open in the background. Mirror the screen to the TV (iPhone: Control Center → Screen
-Mirroring). To hear the music on a speaker or TV, pick it with **AirPlay or Bluetooth**. Don't use
+**From a phone or iPad.** Songs play through the Spotify app on the device, so keep
+Spotify open in the background. For full screen on an iPhone or iPad, add Hitline to the Home
+Screen (Safari's Share → *Add to Home Screen*) and open it from that icon: Safari can't hide its
+own bars, and the ⛶ button shows these steps. Turn the device sideways, then mirror the screen to
+the TV (Control Center → Screen Mirroring). Mirroring keeps the device's shape, so an iPad shows
+thin black bars at the sides of a TV. To hear the music on a speaker or TV, pick it with **AirPlay or Bluetooth**. Don't use
 Spotify's own device list: speakers like Sonos block outside apps there, and the next song comes
 back to the phone anyway.
 

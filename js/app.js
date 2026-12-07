@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=31';
-import * as G from './game.js?v=31';
-import * as S from './spotify.js?v=31';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=32';
+import * as G from './game.js?v=32';
+import * as S from './spotify.js?v=32';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -23,15 +23,65 @@ const store = (k, v) => {
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// ---------- Fullscreen ----------
+// Safari on iPhone has no fullscreen for web pages, and on iPad it is unreliable (it can leave the
+// page cropped). On both, the dependable way to fill the screen is to open Hitline from a Home
+// Screen icon, which runs with no browser bars at all. Everywhere else the browser's own
+// fullscreen is used.
+
+const ua = navigator.userAgent;
+// iPadOS Safari reports itself as a Mac, so a touch-capable "Mac" is an iPad.
+const isIPad = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isIOS = isIPad || /iPhone|iPod/i.test(ua);
+const iosDevice = isIPad ? 'iPad' : 'iPhone';
+// Opened from a Home Screen icon: already full screen, so the button isn't needed.
+const isHomeScreenApp = () =>
+  navigator.standalone === true || ['standalone', 'fullscreen'].some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches);
+const showFullscreenButton = () => !isHomeScreenApp();
+const fullscreenEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+function toggleFullscreen() {
+  if (isIOS) {
+    ui.modal = 'fullscreen';
+    return render();
+  }
+  if (fullscreenEl()) return (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  const el = document.documentElement;
+  const request = el.requestFullscreen || el.webkitRequestFullscreen;
+  Promise.resolve(request?.call(el)).catch(() => {});
+}
+
+const SHARE_ICON =
+  '<svg class="share-icon" viewBox="0 0 16 16" aria-label="Share"><path d="M8 1.5v8.5M5.2 4.2 8 1.5l2.8 2.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 6.5H4a1 1 0 0 0-1 1V13.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+function fullscreenHtml() {
+  return `
+    <h3 class="modal-title">Play full screen</h3>
+    <p class="hint">Safari can’t hide its own bars on an ${iosDevice}. Add Hitline to your Home Screen instead: opened from there, it fills the whole screen with no browser bars.</p>
+    <ol class="rules">
+      <li>Tap <b>Share</b> ${SHARE_ICON} in Safari’s toolbar${isIPad ? ' (top right)' : ''}.</li>
+      <li>Choose <b>Add to Home Screen</b>. You may need to scroll down or tap <b>More</b> to find it.</li>
+      <li>Open <b>Hitline</b> from the new icon.</li>
+    </ol>
+    <p class="hint small">The Home Screen app keeps its own data, so connect Spotify there once. A game in progress here doesn’t carry over.</p>
+    <section class="panel tv-tip">
+      <h3 class="panel-title">On a TV</h3>
+      <p class="hint small">Screen Mirroring sends the ${iosDevice}’s own shape to the TV, so turn the ${iosDevice} <b>sideways</b> for the biggest picture.${
+        isIPad ? ' An iPad screen is a little squarer than a TV, so thin black bars at the sides are normal.' : ''
+      }</p>
+    </section>
+    <div class="actions"><button class="btn primary" data-action="close-modal" data-close>Got it</button></div>`;
+}
+
 // ---------- App state ----------
 
 const ui = {
   screen: 'setup',
   game: null,
-  setup: load(SETUP_KEY, { names: ['Player 1', 'Player 2'], players: 2, target: 10, startTokens: 0, decades: [...DECADES] }),
+  setup: load(SETUP_KEY, { names: ['Player 1', 'Player 2'], players: 2, target: 10, startTokens: 0, tokens: true, decades: [...DECADES] }),
   spotify: { connected: S.isLoggedIn(), profile: null, error: null, busy: false },
   music: { songId: null, status: 'off', error: null },
-  modal: null, // 'settings' | 'rules'
+  modal: null, // 'settings' | 'rules' | 'fullscreen'
   setupError: null,
   animatedTurn: null,
   tableSpin: null, // which seat is at the front of the table (see tableView)
@@ -42,6 +92,7 @@ const ui = {
 
 // Older setups only had two names; keep a name for every possible seat.
 ui.setup.players ??= 2;
+ui.setup.tokens ??= true;
 ui.setup.names = Array.from({ length: G.MAX_PLAYERS }, (_, i) => ui.setup.names?.[i] || `Player ${i + 1}`);
 
 // Setups saved before the 50s option existed had those songs inside the 60s, so keep them in.
@@ -330,7 +381,8 @@ function seat(pi) {
   // Small screens with a full table switch to the slimmer styles sooner.
   // [full years up to, short years up to]; beyond that, the color strip.
   const sideways = window.innerHeight < 520 && window.innerWidth > window.innerHeight;
-  const tight = g.players.length >= 4 && window.innerWidth < 900;
+  // Squarer screens (iPad, or a TV showing a mirrored iPad) have a smaller table, so they count as tight too.
+  const tight = g.players.length >= 4 && (window.innerWidth < 900 || window.innerWidth / window.innerHeight < 1.6);
   const [fullMax, shortMax] = sideways && g.players.length >= 3 ? [3, 6] : tight ? [6, 10] : [8, 16];
   const density = n <= fullMax ? 'full' : n <= shortMax ? 'short' : 'bars';
   const chips = p.timeline
@@ -341,7 +393,8 @@ function seat(pi) {
       return `<i class="mini ${decadeClass(y)} ${id === newId ? 'new' : ''} ${picked}" title="${y}">${label}</i>`;
     })
     .join('');
-  const steal = p.tokens >= G.STEAL_COST ? '<span class="seat-steal" title="Can steal a card">Steal</span>' : '';
+  const tokens = G.tokensOn(g);
+  const steal = tokens && p.tokens >= G.STEAL_COST ? '<span class="seat-steal" title="Can steal a card">Steal</span>' : '';
   // Other players' seats open their cards in the drawer under the table; during a steal only
   // seats you can actually steal from open.
   const stealing = t?.phase === 'steal';
@@ -357,7 +410,7 @@ function seat(pi) {
       <div class="seat-head">${dot(pi)}<span class="seat-name">${esc(p.name)}</span>${
         safe ? '<span class="seat-safe" title="Last card can’t be stolen">Safe</span>' : steal
       }</div>
-      <div class="seat-meta"><span><b>${p.timeline.length}</b> / ${g.settings.target}</span><span><span class="star">★</span> ${p.tokens}</span></div>
+      <div class="seat-meta"><span><b>${p.timeline.length}</b> / ${g.settings.target}</span>${tokens ? `<span><span class="star">★</span> ${p.tokens}</span>` : ''}</div>
       <div class="minis ${density}">${chips}</div>
     </div>`;
 }
@@ -480,9 +533,13 @@ function stage() {
         <div class="stage-info">
           <h2 class="result ${t.result}"><i class="result-mark">${t.result === 'correct' ? '✓' : '✕'}</i>${r.title}</h2>
           <p class="hint">${r.sub(esc(a.name))}</p>
-          <button class="btn secondary toggle ${t.named ? 'on' : ''}" data-action="named">
+          ${
+            G.tokensOn(g)
+              ? `<button class="btn secondary toggle ${t.named ? 'on' : ''}" data-action="named">
             ${t.named ? '★&ensp;Named it · +1 token' : `${esc(a.name)} named the artist and title? +1 ★`}
-          </button>
+          </button>`
+              : ''
+          }
           ${musicBar()}
           <div class="actions">
             ${
@@ -500,7 +557,7 @@ function stage() {
     heading = '<h2>Where does this song belong?</h2>';
     body = `
       <p class="hint">${t.place == null ? 'Place the mystery song somewhere in your timeline.' : 'Happy with that spot? Lock it in.'}</p>
-      <p class="hint subtle">Name the artist and title for +1 ★</p>`;
+      ${G.tokensOn(g) ? '<p class="hint subtle">Name the artist and title for +1 ★</p>' : ''}`;
     actions = `
       <button class="btn primary" data-action="lock" ${t.place == null ? 'disabled' : ''}>Lock it in</button>
       <button class="btn tertiary skip" data-action="replace-song">Skip song</button>`;
@@ -569,7 +626,18 @@ function spotifyPanel() {
     </section>`;
 }
 
-function rulesHtml() {
+function rulesHtml(tokens) {
+  if (!tokens) {
+    return `
+    <h3 class="modal-title">How to play</h3>
+    <ol class="rules">
+      <li>Each player starts with one card in their timeline.</li>
+      <li>Take turns around the table. On your turn a mystery song plays. Tap a <b>+</b> where you think it belongs, oldest on the left and newest on the right.</li>
+      <li>Get the order right and you keep the card. Get it wrong and the card is discarded.</li>
+      <li>No tokens and no steals in this game: just build your timeline.</li>
+      <li>First to the target number of cards wins.</li>
+    </ol>`;
+  }
   return `
     <h3 class="modal-title">How to play</h3>
     <ol class="rules">
@@ -584,14 +652,16 @@ function rulesHtml() {
 function modal() {
   if (!ui.modal) return '';
   const content =
-    ui.modal === 'rules'
-      ? rulesHtml()
+    ui.modal === 'fullscreen'
+      ? fullscreenHtml()
+      : ui.modal === 'rules'
+      ? rulesHtml(ui.screen === 'setup' || !ui.game ? ui.setup.tokens : G.tokensOn(ui.game))
       : `<h3 class="modal-title">Settings</h3>
          ${spotifyPanel()}
          <section class="panel">
            <h3 class="panel-title">Game</h3>
            <div class="actions">
-             <button class="btn secondary" data-action="fullscreen">⛶&ensp;Fullscreen</button>
+             ${showFullscreenButton() ? '<button class="btn secondary" data-action="fullscreen">⛶&ensp;Fullscreen</button>' : ''}
              <button class="btn tertiary danger" data-action="quit">End game</button>
            </div>
          </section>`;
@@ -635,8 +705,11 @@ function setupScreen() {
             <label class="field"><span class="field-label">Cards to win</span>
               <select id="target">${[5, 8, 10, 12, 15, 20, 25, 30].map((n) => `<option ${n === s.target ? 'selected' : ''}>${n}</option>`).join('')}</select>
             </label>
-            <label class="field"><span class="field-label">Starting tokens</span>
-              <select id="tokens">${[0, 1, 2, 3, 4, 5].map((n) => `<option ${n === s.startTokens ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <label class="field"><span class="field-label">Tokens &amp; steals</span>
+              <select id="tokens">
+                <option value="off" ${s.tokens ? '' : 'selected'}>Off</option>
+                ${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${s.tokens && n === s.startTokens ? 'selected' : ''} aria-label="On, start with ${n} tokens">On · ${n} ★</option>`).join('')}
+              </select>
             </label>
           </div>
           <div class="field"><span class="field-label">Decades <span class="count">${count.toLocaleString()} songs</span></span>
@@ -651,7 +724,7 @@ function setupScreen() {
         </section>
         ${spotifyPanel()}
       </div>
-      <p class="cast-tip"><b>Playing on a TV?</b> From a phone, mirror your screen and send sound with AirPlay or Bluetooth. From a laptop, use Chrome’s ⋮ menu → Cast… → Cast tab.</p>
+      <p class="cast-tip"><b>Playing on a TV?</b> From a phone or iPad, open Hitline from your Home Screen so it fills the screen, turn it sideways, then mirror your screen and send sound with AirPlay or Bluetooth. From a laptop, use Chrome’s ⋮ menu → Cast… → Cast tab.</p>
     </main>`;
 }
 
@@ -664,7 +737,7 @@ function gameScreen() {
         <div class="deck-left">${g.deck.length} songs left</div>
         <div class="tools">
           <button class="icon" data-action="rules" title="How to play" aria-label="How to play">?</button>
-          <button class="icon" data-action="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+          ${showFullscreenButton() ? '<button class="icon" data-action="fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button>' : ''}
           <button class="icon" data-action="settings" title="Settings" aria-label="Settings">⚙</button>
         </div>
       </header>
@@ -715,7 +788,9 @@ function readSetupForm() {
     // Names of seats not currently shown are kept for when the player count goes back up.
     names: ui.setup.names.map((name, i) => (document.getElementById(`name${i}`) ? val(`name${i}`).trim() || `Player ${i + 1}` : name)),
     target: Number(val('target')),
-    startTokens: Number(val('tokens')),
+    // "off" turns tokens and steals off; a number turns them on with that many to start.
+    tokens: val('tokens') !== 'off',
+    startTokens: val('tokens') === 'off' ? ui.setup.startTokens : Number(val('tokens')),
   };
   store(SETUP_KEY, ui.setup);
 }
@@ -810,7 +885,7 @@ const actions = {
     if (ui.spotify.connected) refreshSpotify();
   },
   'close-modal'(el, e) {
-    if (e.target.closest('[data-stop]') && !el.classList.contains('close')) return;
+    if (e.target.closest('[data-stop]') && !el.classList.contains('close') && !el.hasAttribute('data-close')) return;
     ui.modal = null;
     render();
   },
@@ -823,10 +898,7 @@ const actions = {
     S.pause().catch(() => {});
     render();
   },
-  fullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => {});
-  },
+  fullscreen: () => toggleFullscreen(),
   async connect(el) {
     readSetupForm();
     // The main button uses Hitline's built-in app; the "own app" button uses the pasted Client ID.
