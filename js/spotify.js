@@ -17,7 +17,7 @@ const LS = {
   clientId: 'hitster.spotify.clientId',
   tokens: 'hitster.spotify.tokens',
   verifier: 'hitster.spotify.verifier',
-  trackCache: 'hitster.spotify.trackCache.v3',
+  trackCache: 'hitster.spotify.trackCache.v4',
 };
 
 // Music always plays on the device the game is open on: this browser tab on desktop (via the
@@ -178,7 +178,31 @@ const normalize = (s) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-const UNWANTED = /\b(live|karaoke|instrumental|remix|cover|tribute|acoustic|demo|sped up|slowed|8d)\b/i;
+// Same recording, just labelled differently: fine to play.
+const SAME_RECORDING =
+  /\b(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:remaster(?:ed)?|remastered version)(?:\s+\d{4})?\b|\b(?:radio|single|album|short|clean|explicit|original|mono|stereo|7"|7 inch|\d{4}(?: stereo)?)\s+(?:edit|version|mix)\b/gi;
+// Anything else in these words is a different recording than the one on the card.
+const OTHER_VERSION =
+  /\b(live|karaoke|instrumental|remix(?:es|ed)?|rmx|re-?mix|mix|dub|club|extended|rework(?:ed)?|vip|bootleg|mash-?up|medley|megamix|cover|tribute|acoustic|unplugged|stripped|demo|session|piano|orchestral|symphonic|lo-?fi|sped up|slowed|reverb|nightcore|8d|re-?recorded|re-?record|taylor'?s version|a ?cappella|rehearsal|reimagined|re-imagined|edit|(?:spanish|english|french|italian|german) version)\b/gi;
+const OTHER_ALBUM =
+  /\b(live|karaoke|remix(?:es|ed)?|mix(?:es|ed)?|club|tribute|cover|covers|instrumental|lullab(?:y|ies)|piano|acoustic|unplugged|in concert|reimagined|re-?recorded|taylor'?s version|sped up|slowed|workout)\b/gi;
+
+// True when `text` carries a version word beyond the song's own title (so "Live Forever"
+// or "Piano Man" aren't mistaken for live or piano versions, but "Live Forever - Live" is).
+function otherVersion(text, title, words) {
+  const at = text.toLowerCase().indexOf(title.toLowerCase());
+  const rest = at >= 0 ? text.slice(0, at) + ' ' + text.slice(at + title.length) : text;
+  const found = rest.replace(SAME_RECORDING, ' ').match(words) ?? [];
+  if (at >= 0) return found.length > 0;
+  const own = ` ${normalize(title)} `;
+  return found.some((w) => !own.includes(` ${normalize(w)} `));
+}
+
+// Everyone credited on the card besides the searched artist ("ft. Rihanna", "& Tammi Terrell").
+const featured = (song) =>
+  [song.lead ?? '', ...(song.feat ?? '').split(/\s*(?:\bft\.|\bfeat\.|&|,|\bwith\b)\s*/i)]
+    .map(normalize)
+    .filter((a) => a && a !== normalize(song.artist));
 
 function scoreTrack(track, song) {
   const want = normalize(song.title);
@@ -190,17 +214,32 @@ function scoreTrack(track, song) {
   const wantArtist = normalize(song.artist);
   if (artists.some((a) => a === wantArtist)) score += 6;
   else if (artists.some((a) => a.includes(wantArtist) || wantArtist.includes(a))) score += 3;
-  if (UNWANTED.test(track.name) && !UNWANTED.test(song.title)) score -= 8;
-  if (UNWANTED.test(track.album?.name ?? '')) score -= 3;
+  if (featured(song).some((f) => artists.includes(f))) score += 1;
+  // Remixes, live takes, re-recordings and the like never count as the song on the card.
+  if (otherVersion(track.name, song.title, OTHER_VERSION)) score -= 20;
+  const album = track.album ?? {};
+  if (otherVersion(album.name ?? '', song.title, OTHER_ALBUM)) score -= 4;
+  if (album.album_type === 'compilation') score -= 1;
+  // The original album or single came out the year on the card.
+  const albumYear = parseInt(album.release_date, 10);
+  if (albumYear && Math.abs(albumYear - song.year) <= 1) score += 3;
   return score;
 }
 
 const trackCache = load(LS.trackCache, {});
+save('hitster.spotify.trackCache.v3', null); // older picks could be remixes; re-search them
 
 export async function findTrack(song) {
   if (trackCache[song.id]) return trackCache[song.id];
   const clean = (s) => s.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
-  const queries = [`track:${clean(song.title)} artist:${clean(song.artist)}`, `${clean(song.title)} ${clean(song.artist)}`];
+  const t = clean(song.title);
+  const a = clean(song.artist);
+  const queries = [
+    `track:${t} artist:${a}`,
+    // Narrowing to the release year surfaces the original when remixes crowd the results.
+    `track:${t} artist:${a} year:${song.year - 1}-${song.year + 1}`,
+    `${t} ${a}`,
+  ];
   let best = null;
   for (const q of queries) {
     // market=from_token limits results to versions playable in the user's country.
@@ -212,7 +251,7 @@ export async function findTrack(song) {
       const score = scoreTrack(track, song) - i * 0.2;
       if (!best || score > best.score) best = { score, uri: track.uri, album: track.album?.uri ?? null };
     }
-    if (best && best.score >= 14) break;
+    if (best && best.score >= 16) break;
   }
   if (!best || best.score < 5) {
     // Don't name the song: the message is on screen while everyone is guessing.

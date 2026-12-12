@@ -910,3 +910,6 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
   .row { --avail: calc(100vw - 4rem); --card-w: min(11vw, 96px, max(7vw, var(--fit))); padding: 0.5rem 0.75rem 0.7rem; }
   .row-label { margin-bottom: 0.4rem; }
 }
+
+/* Featured artists ride along on the artist line, a touch lighter. */
+.card-feat { font-weight: 600; opacity: 0.8; }

@@ -4,8 +4,9 @@ A music timeline game for 2–5 players or teams, for your TV, powered by Spotif
 place it in your timeline of cards. Get the year order right and you keep the card. First to 10
 cards wins.
 
-- **1,366 songs from 336 artists, 50s → today**: big artists (usually five songs each), 90s/2000s rock, and well-known one-hit wonders. Includes
-  a few 50s classics like Chuck Berry and Johnny Cash's "I Walk the Line".
+- **2,605 songs from 696 artists, 50s → today**: big artists with their hits plus deeper cuts
+  people still know, 90s/2000s rock, and well-known one-hit wonders. Featured artists show on
+  the card ("Eminem ft. Rihanna"), since naming them counts.
 - **The table**: every player has a seat around an oval table showing their cards (as small
   year chips), card count and ★ tokens. The current player sits at the front, and the table
   turns to the next player each turn. Their full timeline sits below for placing the song.
@@ -84,7 +85,8 @@ Keyboard: **Space** pauses or resumes the song.
 Spotify's track data often shows the year of a remaster or compilation. For example, a 1965
 song can show up as 2009. Every card's year here is the song's **original release year** (the
 earlier of single or album), so the timeline is fair. The game only uses Spotify to find and
-play the track. To add or change songs, edit `js/songs.js`.
+play the track, and it always picks the original recording: remixes, live takes, sped-up
+versions and re-recordings are skipped. To add or change songs, edit `js/songs.js`.
 
 ## Project layout
 

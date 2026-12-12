@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=33';
-import * as G from './game.js?v=33';
-import * as S from './spotify.js?v=33';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=34';
+import * as G from './game.js?v=34';
+import * as S from './spotify.js?v=34';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -224,7 +224,7 @@ function card(id, { cls = '' } = {}) {
   const s = G.song(id);
   return `
     <div class="card face ${decadeClass(s.year)} ${cls}">
-      <div class="card-artist">${esc(s.artist)}</div>
+      <div class="card-artist">${esc(s.lead)}${s.feat ? `<span class="card-feat">${s.feat.startsWith(',') ? '' : ' '}${esc(s.feat)}</span>` : ''}</div>
       <div class="card-year">${s.year}</div>
       <div class="card-title">${esc(s.title)}</div>
     </div>`;
