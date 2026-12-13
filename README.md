@@ -1,6 +1,6 @@
 # Hitline: a Hitster-style music timeline game
 
-A music timeline game for 2–5 players or teams, for your TV, powered by Spotify. A mystery song plays and you
+A music timeline game for 2–7 players or teams, for your TV, powered by Spotify. A mystery song plays and you
 place it in your timeline of cards. Get the year order right and you keep the card. First to 10
 cards wins.
 

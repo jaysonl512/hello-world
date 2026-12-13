@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=34';
-import * as G from './game.js?v=34';
-import * as S from './spotify.js?v=34';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=35';
+import * as G from './game.js?v=35';
+import * as S from './spotify.js?v=35';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -205,7 +205,7 @@ async function refreshSpotify() {
 
 const decadeClass = (year) => `d${Math.max(1950, decadeOf(year))}`;
 const decadeLabel = (d) => `${String(d).slice(2)}s`;
-const PLAYER_CLASS = ['p0', 'p1', 'p2', 'p3', 'p4'];
+const PLAYER_CLASS = Array.from({ length: G.MAX_PLAYERS }, (_, i) => `p${i}`);
 const dot = (pi) => `<i class="dot ${PLAYER_CLASS[pi]}"></i>`;
 const logo = (cls = '') => `<div class="logo ${cls}">HIT<span>LINE</span></div>`;
 const ICON = {
@@ -336,8 +336,10 @@ let spinAnim = null;
 
 function seatPosition(i, n, spin) {
   const angle = ((90 + (i - spin) * (360 / n)) * Math.PI) / 180;
-  // Seats sit just inside the oval so the side seats don't run off the screen.
-  return `left:${(50 + 31 * Math.cos(angle)).toFixed(2)}%;top:${(50 + 37 * Math.sin(angle)).toFixed(2)}%`;
+  // Seats sit just inside the oval so the side seats don't run off the screen. A crowded table
+  // has narrower seats, so they can spread further out.
+  const [rx, ry] = n >= 6 ? [37, 39] : [31, 37];
+  return `left:${(50 + rx * Math.cos(angle)).toFixed(2)}%;top:${(50 + ry * Math.sin(angle)).toFixed(2)}%`;
 }
 
 // Called on every render: start a turn of the table if the current player changed.
@@ -384,7 +386,9 @@ function seat(pi) {
   const sideways = window.innerHeight < 520 && window.innerWidth > window.innerHeight;
   // Squarer screens (iPad, or a TV showing a mirrored iPad) have a smaller table, so they count as tight too.
   const tight = g.players.length >= 4 && (window.innerWidth < 900 || window.innerWidth / window.innerHeight < 1.6);
-  const [fullMax, shortMax] = sideways && g.players.length >= 3 ? [3, 6] : tight ? [6, 10] : [8, 16];
+  const crowded = g.players.length >= 6;
+  const [fullMax, shortMax] =
+    sideways && g.players.length >= 3 ? (crowded ? [2, 4] : [3, 6]) : crowded ? (tight ? [3, 6] : [4, 9]) : tight ? [6, 10] : [8, 16];
   const density = n <= fullMax ? 'full' : n <= shortMax ? 'short' : 'bars';
   const chips = p.timeline
     .map((id) => {
@@ -411,7 +415,7 @@ function seat(pi) {
       <div class="seat-head">${dot(pi)}<span class="seat-name">${esc(p.name)}</span>${
         safe ? '<span class="seat-safe" title="Last card can’t be stolen">Safe</span>' : steal
       }</div>
-      <div class="seat-meta"><span><b>${p.timeline.length}</b> / ${g.settings.target}</span>${tokens ? `<span><span class="star">★</span> ${p.tokens}</span>` : ''}</div>
+      <div class="seat-meta"><span><b>${p.timeline.length}</b> / ${g.settings.target}</span>${tokens ? `<span class="tok ${steal ? 'ready' : ''}"><span class="star">★</span> ${p.tokens}</span>` : ''}</div>
       <div class="minis ${density}">${chips}</div>
     </div>`;
 }
@@ -695,7 +699,7 @@ function setupScreen() {
         <section class="panel">
           <label class="players-head">
             <h3 class="panel-title">Players or teams</h3>
-            <select id="players" aria-label="Number of players or teams">${[2, 3, 4, 5].map((n) => `<option ${n === s.players ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <select id="players" aria-label="Number of players or teams">${Array.from({ length: G.MAX_PLAYERS - 1 }, (_, i) => i + 2).map((n) => `<option ${n === s.players ? 'selected' : ''}>${n}</option>`).join('')}</select>
           </label>
           <div class="names">
             ${Array.from({ length: s.players }, (_, i) =>

@@ -13,7 +13,7 @@
 //  - No-token mode (settings.tokens === false) drops tokens and steals entirely: players just
 //    build their timelines.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=34';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=35';
 
 export const STEAL_COST = 3;
 
@@ -28,7 +28,7 @@ const shuffle = (arr) => {
 
 export const song = (id) => SONGS_BY_ID[id];
 export const yearOf = (id) => SONGS_BY_ID[id].year;
-export const MAX_PLAYERS = 5;
+export const MAX_PLAYERS = 7;
 export const nextPlayer = (state) => (state.current + 1) % state.players.length;
 // The player (other than the current one) who holds this card, or -1.
 const ownerOf = (state, cardId) =>
