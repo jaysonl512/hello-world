@@ -104,7 +104,12 @@ async function tokenRequest(body) {
     body: new URLSearchParams({ client_id: getClientId(), ...body }),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error_description || json.error || `Token request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(json.error_description || json.error || `Token request failed (${res.status})`);
+    // Spotify says the login itself is no longer valid (revoked or expired), not just a hiccup.
+    err.revoked = json.error === 'invalid_grant' || res.status === 401;
+    throw err;
+  }
   const prev = load(LS.tokens, {});
   const tokens = {
     access: json.access_token,
@@ -136,7 +141,9 @@ async function accessToken() {
   if (Date.now() < tokens.expiresAt) return tokens.access;
   refreshing ??= tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh })
     .catch((err) => {
-      save(LS.tokens, null);
+      // Only forget the login when Spotify rejected it. A dropped connection (an iPad waking up,
+      // patchy Wi-Fi) keeps it, so the next try can refresh normally.
+      if (err.revoked) save(LS.tokens, null);
       throw err;
     })
     .finally(() => (refreshing = null));
