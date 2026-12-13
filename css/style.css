@@ -543,6 +543,7 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 .music.off { padding-block: 0.7rem; }
 .status { display: flex; align-items: center; gap: 0.55rem; flex: 1 1 12rem; min-width: 0; }
 .status-main { font-weight: 600; font-size: 0.92rem; min-width: 0; }
+.music.off .status-main { white-space: nowrap; }
 .status-sub { color: var(--faint); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music.playing .status-dot { background: var(--live); animation: breathe 2.4s ease-in-out infinite; }
 .music.loading .status-dot { background: var(--muted); animation: breathe 1.2s ease-in-out infinite; }

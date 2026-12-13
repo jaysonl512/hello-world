@@ -15,7 +15,7 @@
 //  - No-steal mode (settings.steals === false) still hands out tokens for naming the song, as
 //    bragging rights, but they can't be traded for steals.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=38';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=39';
 
 export const STEAL_COST = 3;
 

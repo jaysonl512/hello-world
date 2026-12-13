@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=38';
-import * as G from './game.js?v=38';
-import * as S from './spotify.js?v=38';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=39';
+import * as G from './game.js?v=39';
+import * as S from './spotify.js?v=39';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -493,7 +493,10 @@ function musicBar() {
   if (!spotifyOn()) {
     return `
       <div class="music off">
-        <div class="status"><i class="status-dot"></i><span class="status-main">Silent mode</span><span class="status-sub">Spotify not connected</span></div>
+        <div class="status"><i class="status-dot"></i><span class="status-main">Silent mode</span><span class="status-sub">${
+          ui.spotify.connected ? 'Premium needed' : 'Spotify off'
+        }</span></div>
+        ${ui.spotify.connected ? '' : '<button class="btn tertiary small" data-action="settings">Connect</button>'}
       </div>`;
   }
   const label = {
