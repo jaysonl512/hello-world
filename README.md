@@ -27,7 +27,8 @@ cards wins.
 5. First to the target (default 10 cards) wins.
 
 **No-token mode:** set *Tokens & steals* to **Off** on the setup screen to play without tokens or
-steals. Everyone just builds their timeline.
+steals. Everyone just builds their timeline. Set it to **No steals** to keep earning ★ for naming
+the artist and title, just without trading them for steals.
 
 ## Setup (one time, about 5 minutes)
 

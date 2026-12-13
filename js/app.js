@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=35';
-import * as G from './game.js?v=35';
-import * as S from './spotify.js?v=35';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=36';
+import * as G from './game.js?v=36';
+import * as S from './spotify.js?v=36';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -94,6 +94,7 @@ const ui = {
 // Older setups only had two names; keep a name for every possible seat.
 ui.setup.players ??= 2;
 ui.setup.tokens ??= true;
+ui.setup.steals ??= true;
 ui.setup.names = Array.from({ length: G.MAX_PLAYERS }, (_, i) => ui.setup.names?.[i] || `Player ${i + 1}`);
 
 // Setups saved before the 50s option existed had those songs inside the 60s, so keep them in.
@@ -399,7 +400,7 @@ function seat(pi) {
     })
     .join('');
   const tokens = G.tokensOn(g);
-  const steal = tokens && p.tokens >= G.STEAL_COST ? '<span class="seat-steal" title="Can steal a card">Steal</span>' : '';
+  const steal = G.stealsOn(g) && p.tokens >= G.STEAL_COST ? '<span class="seat-steal" title="Can steal a card">Steal</span>' : '';
   // Other players' seats open their cards in the drawer under the table; during a steal only
   // seats you can actually steal from open.
   const stealing = t?.phase === 'steal';
@@ -631,7 +632,7 @@ function spotifyPanel() {
     </section>`;
 }
 
-function rulesHtml(tokens) {
+function rulesHtml(tokens, steals) {
   if (!tokens) {
     return `
     <h3 class="modal-title">How to play</h3>
@@ -649,7 +650,11 @@ function rulesHtml(tokens) {
       <li>Each player starts with one card in their timeline and no tokens.</li>
       <li>Take turns around the table. On your turn a mystery song plays. Tap a <b>+</b> where you think it belongs, oldest on the left and newest on the right.</li>
       <li>Name the <b>artist and title</b> to earn <b>+1 ★</b>, even if you got the year wrong.</li>
-      <li>At the start of your turn, before the song plays, trade <b>${G.STEAL_COST} ★</b> to <b>steal any card</b> from another player’s timeline. A player’s <b>last card</b> can’t be stolen.</li>
+      ${
+        steals
+          ? `<li>At the start of your turn, before the song plays, trade <b>${G.STEAL_COST} ★</b> to <b>steal any card</b> from another player’s timeline. A player’s <b>last card</b> can’t be stolen.</li>`
+          : '<li>No steals in this game: ★ are just for bragging rights.</li>'
+      }
       <li>First to the target number of cards wins.</li>
     </ol>`;
 }
@@ -660,7 +665,9 @@ function modal() {
     ui.modal === 'fullscreen'
       ? fullscreenHtml()
       : ui.modal === 'rules'
-      ? rulesHtml(ui.screen === 'setup' || !ui.game ? ui.setup.tokens : G.tokensOn(ui.game))
+      ? ui.screen === 'setup' || !ui.game
+        ? rulesHtml(ui.setup.tokens, ui.setup.steals)
+        : rulesHtml(G.tokensOn(ui.game), G.stealsOn(ui.game))
       : `<h3 class="modal-title">Settings</h3>
          ${spotifyPanel()}
          <section class="panel">
@@ -713,7 +720,8 @@ function setupScreen() {
             <label class="field"><span class="field-label">Tokens &amp; steals</span>
               <select id="tokens">
                 <option value="off" ${s.tokens ? '' : 'selected'}>Off</option>
-                ${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${s.tokens && n === s.startTokens ? 'selected' : ''} aria-label="On, start with ${n} tokens">On · ${n} ★</option>`).join('')}
+                <option value="nosteal" ${s.tokens && !s.steals ? 'selected' : ''} aria-label="Earn tokens, no steals">No steals</option>
+                ${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${s.tokens && s.steals && n === s.startTokens ? 'selected' : ''} aria-label="On, start with ${n} tokens">On · ${n} ★</option>`).join('')}
               </select>
             </label>
           </div>
@@ -793,9 +801,11 @@ function readSetupForm() {
     // Names of seats not currently shown are kept for when the player count goes back up.
     names: ui.setup.names.map((name, i) => (document.getElementById(`name${i}`) ? val(`name${i}`).trim() || `Player ${i + 1}` : name)),
     target: Number(val('target')),
-    // "off" turns tokens and steals off; a number turns them on with that many to start.
+    // "off" turns tokens and steals off, "nosteal" keeps tokens without steals, and a number
+    // turns both on with that many tokens to start.
     tokens: val('tokens') !== 'off',
-    startTokens: val('tokens') === 'off' ? ui.setup.startTokens : Number(val('tokens')),
+    steals: !['off', 'nosteal'].includes(val('tokens')),
+    startTokens: ['off', 'nosteal'].includes(val('tokens')) ? ui.setup.startTokens : Number(val('tokens')),
   };
   store(SETUP_KEY, ui.setup);
 }

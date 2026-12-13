@@ -1,7 +1,7 @@
 // Pure game rules. State is a plain JSON object so it can be saved to localStorage and
 // survive a page refresh mid-game.
 //
-// Rules (2-5 players or teams, house rules):
+// Rules (2-7 players or teams, house rules):
 //  - Each player starts with one face-up card in their timeline and no tokens.
 //  - Turns go around in order. On your turn a mystery song plays; place it in your timeline
 //    where you think its year fits.
@@ -12,8 +12,10 @@
 //  - First to the target number of cards wins.
 //  - No-token mode (settings.tokens === false) drops tokens and steals entirely: players just
 //    build their timelines.
+//  - No-steal mode (settings.steals === false) still hands out tokens for naming the song, as
+//    bragging rights, but they can't be traded for steals.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=35';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=36';
 
 export const STEAL_COST = 3;
 
@@ -40,7 +42,7 @@ export function deckFor(decades) {
 
 // `exclude` lists songs already heard (e.g. in the game before a rematch). If too few songs
 // would be left, the whole pool is used again so the game can still be played.
-export function newGame({ names, target, startTokens, decades, tokens = true, exclude = [] }) {
+export function newGame({ names, target, startTokens, decades, tokens = true, steals = true, exclude = [] }) {
   const pool = deckFor(decades);
   // Enough for every player to reach the target, plus their starting cards.
   const minCards = target * names.length + names.length;
@@ -50,8 +52,8 @@ export function newGame({ names, target, startTokens, decades, tokens = true, ex
   const deck = shuffle(unheard.length >= minCards ? unheard : pool);
   const state = {
     version: 2,
-    settings: { target, startTokens: tokens ? startTokens : 0, decades, tokens },
-    players: names.map((name) => ({ name, timeline: [deck.pop()], tokens: tokens ? startTokens : 0 })),
+    settings: { target, startTokens: tokens && steals ? startTokens : 0, decades, tokens, steals: tokens && steals },
+    players: names.map((name) => ({ name, timeline: [deck.pop()], tokens: tokens && steals ? startTokens : 0 })),
     deck,
     current: Math.floor(Math.random() * names.length),
     turn: null,
@@ -67,9 +69,11 @@ export const stealableFrom = (p) => p.timeline.length >= MIN_CARDS_TO_STEAL_FROM
 
 // Games saved before no-token mode existed always had tokens.
 export const tokensOn = (state) => state.settings.tokens !== false;
+// Games saved before no-steal mode existed could steal whenever they had tokens.
+export const stealsOn = (state) => tokensOn(state) && state.settings.steals !== false;
 
 export const canSteal = (state) =>
-  tokensOn(state) &&
+  stealsOn(state) &&
   state.players[state.current].tokens >= STEAL_COST &&
   state.players.some((p, i) => i !== state.current && stealableFrom(p));
 
