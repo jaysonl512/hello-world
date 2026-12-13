@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=37';
-import * as G from './game.js?v=37';
-import * as S from './spotify.js?v=37';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=38';
+import * as G from './game.js?v=38';
+import * as S from './spotify.js?v=38';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -117,7 +117,11 @@ function setGame(next) {
 // ---------- Music ----------
 
 // Playback control needs Premium; free accounts fall back to silent mode.
-const spotifyOn = () => ui.spotify.connected && (!ui.spotify.profile || ui.spotify.profile.product === 'premium');
+// Spotify may leave `product` out of the profile it gives apps like this one, so only an
+// explicit free account counts as not Premium. If playback still needs Premium, Spotify says so
+// when the song starts.
+const notPremium = (profile) => !!profile?.product && profile.product !== 'premium';
+const spotifyOn = () => ui.spotify.connected && !notPremium(ui.spotify.profile);
 
 async function playCurrent() {
   const songId = ui.game?.turn?.songId;
@@ -190,7 +194,7 @@ async function refreshSpotify() {
   try {
     const profile = await S.getProfile();
     ui.spotify = { ...ui.spotify, profile, error: null };
-    if (profile.product !== 'premium') {
+    if (notPremium(profile)) {
       ui.spotify.error = 'Spotify Premium is required to control playback. You can still play in silent mode.';
     } else if (S.usingSdk()) {
       S.initPlayer({ onState: onPlayerState, onError: onPlayerError }).catch(onPlayerError);

@@ -164,7 +164,11 @@ async function api(path, { method = 'GET', body, query } = {}) {
   if (res.status === 204) return null;
   const json = await res.json().catch(() => null);
   if (!res.ok) {
-    const err = new Error(json?.error?.message || `Spotify API error ${res.status}`);
+    const err = new Error(
+      json?.error?.reason === 'PREMIUM_REQUIRED'
+        ? 'This Spotify account needs Premium to play songs. You can still play in silent mode.'
+        : json?.error?.message || `Spotify API error ${res.status}`,
+    );
     err.status = res.status;
     throw err;
   }
