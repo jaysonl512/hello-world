@@ -1,8 +1,8 @@
 # Hitline: a Hitster-style music timeline game
 
 A music timeline game for 2–7 players or teams, for your TV, powered by Spotify. A mystery song plays and you
-place it in your timeline of cards. Get the year order right and you keep the card. First to 10
-cards wins.
+place it in your timeline of cards. Get the year order right and you keep the card. Reach 10
+cards to win, with a tiebreaker if others catch you in the same round.
 
 - **2,605 songs from 696 artists, 50s → today**: big artists with their hits plus deeper cuts
   people still know, 90s/2000s rock, and well-known one-hit wonders. Featured artists show on
@@ -24,7 +24,12 @@ cards wins.
 4. At the **start of your turn, before the song plays**, you can trade **3 ★** to **steal any
    card** you choose from any other player's timeline. A player's last card can't be stolen. Tokens earned on a turn can only be
    spent on a later turn.
-5. First to the target (default 10 cards) wins.
+5. Reaching the target (default 10 cards) ends the game **at the end of that round**, so
+   everyone gets the same number of turns. Someone with 8 cards can still steal and place a song
+   to reach 10 on their last turn.
+6. If more than one player finishes the round at the target, the **most cards** wins. With
+   steals off, the **most ★** wins. Still tied? **Tiebreaker:** one song each for the tied
+   players (no steals) until someone pulls ahead.
 
 **No-token mode:** set *Tokens & steals* to **Off** on the setup screen to play without tokens or
 steals. Everyone just builds their timeline. Set it to **No steals** to keep earning ★ for naming

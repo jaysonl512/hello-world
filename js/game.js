@@ -9,13 +9,16 @@
 //  - At the start of a turn, before the song plays, you may trade 3 tokens to steal any one
 //    card from any other player's timeline
 //    who has at least 2 cards (a player's last card is safe).
-//  - First to the target number of cards wins.
+//  - Reaching the target number of cards ends the game at the end of that round, so everyone
+//    gets the same number of turns. If several players are at the target then, the most cards
+//    wins (in no-steal mode, the most tokens breaks a tie on cards). Still tied: tiebreaker
+//    rounds, one song each for the tied players, until someone pulls ahead.
 //  - No-token mode (settings.tokens === false) drops tokens and steals entirely: players just
 //    build their timelines.
 //  - No-steal mode (settings.steals === false) still hands out tokens for naming the song, as
 //    bragging rights, but they can't be traded for steals.
 
-import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=39';
+import { SONGS, SONGS_BY_ID, decadeBucket } from './songs.js?v=40';
 
 export const STEAL_COST = 3;
 
@@ -31,7 +34,11 @@ const shuffle = (arr) => {
 export const song = (id) => SONGS_BY_ID[id];
 export const yearOf = (id) => SONGS_BY_ID[id].year;
 export const MAX_PLAYERS = 7;
-export const nextPlayer = (state) => (state.current + 1) % state.players.length;
+// In a tiebreaker only the tied players take turns.
+export const nextPlayer = (state) => {
+  const tb = state.tiebreak?.players;
+  return tb ? tb[(tb.indexOf(state.current) + 1) % tb.length] : (state.current + 1) % state.players.length;
+};
 // The player (other than the current one) who holds this card, or -1.
 const ownerOf = (state, cardId) =>
   state.players.findIndex((p, i) => i !== state.current && p.timeline.includes(cardId));
@@ -56,10 +63,14 @@ export function newGame({ names, target, startTokens, decades, tokens = true, st
     players: names.map((name) => ({ name, timeline: [deck.pop()], tokens: tokens && steals ? startTokens : 0 })),
     deck,
     current: Math.floor(Math.random() * names.length),
+    first: null,
+    tiebreak: null,
     turn: null,
     winner: null,
     turnNumber: 0,
   };
+  // Rounds start with whoever went first, so everyone gets the same number of turns.
+  state.first = state.current;
   return startTurn(state);
 }
 
@@ -74,12 +85,13 @@ export const stealsOn = (state) => tokensOn(state) && state.settings.steals !== 
 
 export const canSteal = (state) =>
   stealsOn(state) &&
+  !state.tiebreak &&
   state.players[state.current].tokens >= STEAL_COST &&
   state.players.some((p, i) => i !== state.current && stealableFrom(p));
 
 // A turn opens with the steal offer (only if affordable), then the song plays in 'listen'.
 function startTurn(state, { offerSteal = true } = {}) {
-  if (!state.deck.length) return { ...state, turn: null, winner: leader(state) };
+  if (!state.deck.length) return { ...state, turn: null, winner: leader(state), decidedBy: 'deck' };
   const deck = [...state.deck];
   const songId = deck.pop();
   const next = {
@@ -111,12 +123,56 @@ const updatePlayer = (state, idx, fn) => ({
   players: state.players.map((p, i) => (i === idx ? fn(p) : p)),
 });
 
-// Used when the deck runs out: most cards wins, or 'tie' if several share the lead.
-const leader = (state) => {
-  const counts = state.players.map((p) => p.timeline.length);
-  const best = Math.max(...counts);
-  return counts.filter((c) => c === best).length > 1 ? 'tie' : counts.indexOf(best);
+// Games saved before even rounds existed end the moment someone reaches the target.
+const evenRounds = (state) => state.first != null;
+const seatOrder = (state) => state.players.map((_, k) => (state.first + k) % state.players.length);
+
+// Ranks players: most cards, then (in no-steal mode, where tokens can't buy cards) most tokens.
+const score = (state, i) => {
+  const p = state.players[i];
+  return [p.timeline.length, tokensOn(state) && !stealsOn(state) ? p.tokens : 0];
 };
+const beats = (a, b) => a[0] - b[0] || a[1] - b[1];
+// The players in `pool` who share the best score.
+const best = (state, pool) => {
+  const top = pool.reduce((m, i) => (beats(score(state, i), score(state, m)) > 0 ? i : m), pool[0]);
+  return pool.filter((i) => beats(score(state, i), score(state, top)) === 0);
+};
+
+// Used when the deck runs out: the best score wins, or 'tie' if several share it.
+const leader = (state) => {
+  const top = best(state, state.tiebreak?.players ?? state.players.map((_, i) => i));
+  return top.length > 1 ? 'tie' : top[0];
+};
+
+// Someone has reached the target: everyone else gets their last turn of the round.
+export const finalRound = (state) =>
+  evenRounds(state) && !state.tiebreak && state.players.some((p) => p.timeline.length >= state.settings.target);
+
+// True on the last turn of a round (or of a tiebreaker round).
+export const roundEnds = (state) =>
+  state.tiebreak ? state.current === state.tiebreak.players.at(-1) : evenRounds(state) && nextPlayer(state) === state.first;
+
+// How the game stands once the current turn is over: null (play on), { winner, decidedBy }, or
+// { tiebreak: [players] }. Tokens named on the last turn count, so this is only final when the
+// host moves on.
+export function outcome(state) {
+  if (!evenRounds(state) || !roundEnds(state)) return null;
+  const pool = state.tiebreak?.players ?? seatOrder(state).filter((i) => state.players[i].timeline.length >= state.settings.target);
+  if (!pool.length) return null; // a steal knocked everyone back under the target
+  const top = best(state, pool);
+  if (top.length > 1) return { tiebreak: top };
+  const [w] = top;
+  const runnerUp = pool.filter((i) => i !== w).map((i) => score(state, i));
+  const decidedBy = state.tiebreak
+    ? 'tiebreak'
+    : !runnerUp.length
+      ? 'target'
+      : runnerUp.every((r) => r[0] < score(state, w)[0])
+        ? 'cards'
+        : 'tokens';
+  return { winner: w, decidedBy };
+}
 
 export function choosePlacement(state, i) {
   if (state.turn?.phase !== 'listen') return state;
@@ -134,7 +190,8 @@ export function lockPlacement(state) {
         return { ...p, timeline: tl };
       })
     : state;
-  return checkWinner({ ...next, turn: { ...turn, phase: 'reveal', result: correct ? 'correct' : 'wrong' } });
+  const revealed = { ...next, turn: { ...turn, phase: 'reveal', result: correct ? 'correct' : 'wrong' } };
+  return evenRounds(state) ? revealed : checkWinner(revealed);
 }
 
 export function pickSteal(state, cardId) {
@@ -156,7 +213,8 @@ export function confirmSteal(state) {
     tokens: p.tokens - STEAL_COST,
     timeline: insertSorted(p.timeline, card),
   }));
-  return checkWinner({ ...next, turn: { ...turn, phase: 'listen', stolen: card } });
+  const stolen = { ...next, turn: { ...turn, phase: 'listen', stolen: card } };
+  return evenRounds(state) ? stolen : checkWinner(stolen);
 }
 
 export function declineSteal(state) {
@@ -164,9 +222,9 @@ export function declineSteal(state) {
   return { ...state, turn: { ...state.turn, phase: 'listen', stealPick: null } };
 }
 
+// Old saves only: the first to reach the target wins on the spot, the active player first.
 function checkWinner(state) {
   const { target } = state.settings;
-  // The active player wins ties on reaching the target, since they earned it on their turn.
   const n = state.players.length;
   const order = Array.from({ length: n }, (_, k) => (state.current + k) % n);
   const winner = order.find((i) => state.players[i].timeline.length >= target);
@@ -197,5 +255,11 @@ export function replaceSong(state) {
 
 export function nextTurn(state) {
   if (state.turn?.phase !== 'reveal' || state.winner != null) return state;
+  const o = outcome(state);
+  if (o?.winner != null) return { ...state, winner: o.winner, decidedBy: o.decidedBy };
+  if (o?.tiebreak) {
+    const round = (state.tiebreak?.round ?? 0) + 1;
+    return startTurn({ ...state, tiebreak: { players: o.tiebreak, round }, current: o.tiebreak[0] });
+  }
   return startTurn({ ...state, current: nextPlayer(state) });
 }

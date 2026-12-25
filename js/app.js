@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=39';
-import * as G from './game.js?v=39';
-import * as S from './spotify.js?v=39';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=40';
+import * as G from './game.js?v=40';
+import * as S from './spotify.js?v=40';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
@@ -222,8 +222,19 @@ const ICON = {
 
 // "Jay's turn · Round 2": a round is one turn for each player.
 const roundOf = (g) => Math.ceil(g.turnNumber / g.players.length);
+const roundName = (g) =>
+  g.tiebreak
+    ? `Tiebreaker${g.tiebreak.round > 1 ? ` ${g.tiebreak.round}` : ''}`
+    : G.finalRound(g)
+      ? 'Final round'
+      : `Round ${roundOf(g)}`;
 const turnLabel = (g) =>
-  `<div class="eyebrow">${dot(g.current)}${esc(g.players[g.current].name)}’s turn · Round ${roundOf(g)}</div>`;
+  `<div class="eyebrow">${dot(g.current)}${esc(g.players[g.current].name)}’s turn · ${roundName(g)}</div>`;
+// "Jay and Sam", "Jay, Sam and Alex"
+const nameList = (g, idx) => {
+  const names = idx.map((i) => esc(g.players[i].name));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+};
 
 function card(id, { cls = '' } = {}) {
   const s = G.song(id);
@@ -416,7 +427,7 @@ function seat(pi) {
       ? `role="button" tabindex="0" data-action="steal-open" data-pi="${pi}" aria-expanded="${ui.stealOpen === pi}" title="Show ${esc(p.name)}’s cards"`
       : '';
   return `
-    <div class="seat ${PLAYER_CLASS[pi]} ${pi === g.current ? 'active' : ''} ${pickable ? 'pickable' : ''} ${viewable ? 'viewable' : ''} ${ui.stealOpen === pi ? 'open' : ''}" data-seat="${pi}" ${attrs} style="${seatPosition(pi, g.players.length, ui.tableSpin)}">
+    <div class="seat ${PLAYER_CLASS[pi]} ${pi === g.current ? 'active' : ''} ${g.tiebreak && !g.tiebreak.players.includes(pi) ? 'out' : ''} ${pickable ? 'pickable' : ''} ${viewable ? 'viewable' : ''} ${ui.stealOpen === pi ? 'open' : ''}" data-seat="${pi}" ${attrs} style="${seatPosition(pi, g.players.length, ui.tableSpin)}">
       <div class="seat-head">${dot(pi)}<span class="seat-name">${esc(p.name)}</span>${
         safe ? '<span class="seat-safe" title="Last card can’t be stolen">Safe</span>' : steal
       }</div>
@@ -430,7 +441,7 @@ function tableView() {
   syncTableSpin(g);
   return `
     <section class="table" data-n="${g.players.length}" aria-label="Table">
-      <div class="felt"><span class="felt-round">Round ${roundOf(g)}</span></div>
+      <div class="felt"><span class="felt-round">${roundName(g)}</span></div>
       ${g.players.map((_, i) => seat(i)).join('')}
     </section>`;
 }
@@ -536,6 +547,22 @@ function stage() {
     const animate = ui.animatedTurn !== g.turnNumber;
     ui.animatedTurn = g.turnNumber;
     const r = RESULT[t.result];
+    const end = G.outcome(g);
+    const target = g.settings.target;
+    let news = '';
+    if (end?.tiebreak) {
+      const p0 = g.players[end.tiebreak[0]];
+      const ties = `${p0.timeline.length} cards${G.tokensOn(g) && !G.stealsOn(g) ? ` and ${p0.tokens} ★` : ''}`;
+      news = `${nameList(g, end.tiebreak)} are tied${g.tiebreak ? '' : ` with ${ties}`}. Tiebreaker: one song each until someone pulls ahead.`;
+    } else if (!end && G.finalRound(g) && a.timeline.length >= target && t.result === 'correct') {
+      news = `${esc(a.name)} reached ${target}! Everyone else gets one last turn to catch up.`;
+    }
+    const nextBtn =
+      g.winner != null || end?.winner != null
+        ? `<button class="btn primary" data-action="next">See the winner</button>`
+        : end?.tiebreak
+          ? `<button class="btn primary" data-action="next">Start the tiebreaker</button>`
+          : `<button class="btn primary" data-action="next">Next: ${esc(o.name)}’s turn</button>`;
     return `
       <div class="stage">
         ${turnLabel(g)}
@@ -546,6 +573,7 @@ function stage() {
         <div class="stage-info">
           <h2 class="result ${t.result}"><i class="result-mark">${t.result === 'correct' ? '✓' : '✕'}</i>${r.title}</h2>
           <p class="hint">${r.sub(esc(a.name))}</p>
+          ${news ? `<p class="news">${news}</p>` : ''}
           ${
             G.tokensOn(g)
               ? `<button class="btn secondary toggle ${t.named ? 'on' : ''}" data-action="named">
@@ -555,11 +583,7 @@ function stage() {
           }
           ${musicBar()}
           <div class="actions">
-            ${
-              g.winner != null
-                ? `<button class="btn primary" data-action="show-winner">See the winner</button>`
-                : `<button class="btn primary" data-action="next">Next: ${esc(o.name)}’s turn</button>`
-            }
+            ${nextBtn}
           </div>
         </div>
       </div>`;
@@ -639,6 +663,9 @@ function spotifyPanel() {
     </section>`;
 }
 
+const FINISH_RULE =
+  'When someone reaches the target number of cards, the round still finishes so everyone gets the same number of turns.';
+
 function rulesHtml(tokens, steals) {
   if (!tokens) {
     return `
@@ -648,7 +675,7 @@ function rulesHtml(tokens, steals) {
       <li>Take turns around the table. On your turn a mystery song plays. Tap a <b>+</b> where you think it belongs, oldest on the left and newest on the right.</li>
       <li>Get the order right and you keep the card. Get it wrong and the card is discarded.</li>
       <li>No tokens and no steals in this game: just build your timeline.</li>
-      <li>First to the target number of cards wins.</li>
+      <li>${FINISH_RULE} Still tied? <b>Tiebreaker:</b> one song each for the tied players until someone pulls ahead.</li>
     </ol>`;
   }
   return `
@@ -662,7 +689,13 @@ function rulesHtml(tokens, steals) {
           ? `<li>At the start of your turn, before the song plays, trade <b>${G.STEAL_COST} ★</b> to <b>steal any card</b> from another player’s timeline. A player’s <b>last card</b> can’t be stolen.</li>`
           : '<li>No steals in this game: ★ are just for bragging rights.</li>'
       }
-      <li>First to the target number of cards wins.</li>
+      <li>${FINISH_RULE}</li>
+      ${
+        steals
+          ? '<li>If more than one player ends that round at the target, the <b>most cards</b> wins.</li>'
+          : '<li>If more than one player ends that round at the target, the <b>most ★</b> wins.</li>'
+      }
+      <li>Still tied? <b>Tiebreaker:</b> one song each for the tied players until someone pulls ahead.</li>
     </ol>`;
 }
 
@@ -771,6 +804,8 @@ function gameScreen() {
     </main>`;
 }
 
+const HOW_WON = { tiebreak: 'Won the tiebreaker', cards: 'Most cards', tokens: 'Most ★', deck: 'Out of songs' };
+
 function winnerScreen() {
   const g = ui.game;
   const w = g.winner;
@@ -780,9 +815,11 @@ function winnerScreen() {
     <main class="winner">
       <div class="confetti">${confetti}</div>
       ${logo('small')}
-      <div class="eyebrow center">Game over</div>
+      <div class="eyebrow center">Game over${HOW_WON[g.decidedBy] ? ` · ${HOW_WON[g.decidedBy]}` : ''}</div>
       <h1>${w === 'tie' ? '' : dot(w)}${title}</h1>
-      <p class="tagline">${g.players.map((p) => `${esc(p.name)} · ${p.timeline.length} cards`).join('&emsp;')}</p>
+      <p class="tagline">${g.players
+        .map((p) => `<span class="nowrap">${esc(p.name)} · ${p.timeline.length} cards${G.tokensOn(g) ? ` · ${p.tokens} ★` : ''}</span>`)
+        .join('&emsp;')}</p>
       <div class="rows">${g.players.map((_, i) => timelineRow(i, { plain: true })).join('')}</div>
       <div class="actions center">
         <button class="btn primary big" data-action="rematch">Rematch</button>
@@ -882,7 +919,12 @@ const actions = {
   'replace-song': () => setGame(G.replaceSong(ui.game)),
   next: () => {
     S.unlockAudio();
-    setGame(G.nextTurn(ui.game));
+    const next = G.nextTurn(ui.game);
+    if (next.winner != null) {
+      ui.game = next;
+      return actions['show-winner']();
+    }
+    setGame(next);
   },
   'show-winner'() {
     ui.screen = 'winner';
