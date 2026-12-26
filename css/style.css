@@ -596,7 +596,8 @@ code.copy.copied::after { content: '  ✓ Copied'; color: var(--live); font-fami
 }
 .card-artist { font-size: calc(var(--card-w) * 0.075); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
 .card-year { font-size: calc(var(--card-w) * 0.29); font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
-.card-title { font-size: calc(var(--card-w) * 0.08); font-weight: 600; font-style: italic; opacity: 0.85; }
+/* Italic letters lean past the text box, so pad the sides or the last letter gets clipped. */
+.card-title { font-size: calc(var(--card-w) * 0.08); font-weight: 600; font-style: italic; opacity: 0.85; padding-inline: 0.2em; }
 
 .card.hero { --card-w: var(--hero); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); }
 .card.hero .card-artist { font-size: calc(var(--card-w) * 0.065); -webkit-line-clamp: 3; }

@@ -752,6 +752,13 @@ const ARTISTS = [
 // record, shown next to the artist because naming them counts: 'ft. Rihanna' or
 // '& Tammi Terrell'. When someone else leads the record, it's [lead, rest]:
 // ['Mark Ronson', 'ft. Bruno Mars']. The artist (first column) is what Spotify is searched for.
+// Songs whose original recording carries version words in its Spotify name, so they aren't
+// mistaken for remixes. Jenny from the Block was produced by Trackmasters, and the album now
+// lists the original hit as the "Track Masters Remix".
+const ORIGINAL_LABEL = {
+  'jennifer-lopez|jenny-from-the-block': 'Track Masters Remix',
+};
+
 export const SONGS = ARTISTS.flatMap(([artist, songs]) =>
   songs.map(([title, year, credit]) => {
     const [lead, feat = ''] = Array.isArray(credit) ? credit : [artist, credit];
@@ -764,7 +771,7 @@ export const SONGS = ARTISTS.flatMap(([artist, songs]) =>
       feat,
       credit: feat ? `${lead}${feat.startsWith(',') ? '' : ' '}${feat}` : lead,
     };
-  }),
+  }).map((s) => (ORIGINAL_LABEL[s.id] ? { ...s, original: ORIGINAL_LABEL[s.id] } : s)),
 );
 
 export const SONGS_BY_ID = Object.fromEntries(SONGS.map((s) => [s.id, s]));

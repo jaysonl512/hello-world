@@ -17,7 +17,7 @@ const LS = {
   clientId: 'hitster.spotify.clientId',
   tokens: 'hitster.spotify.tokens',
   verifier: 'hitster.spotify.verifier',
-  trackCache: 'hitster.spotify.trackCache.v4',
+  trackCache: 'hitster.spotify.trackCache.v5',
 };
 
 // Music always plays on the device the game is open on: this browser tab on desktop (via the
@@ -194,7 +194,7 @@ const SAME_RECORDING =
   /\b(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:remaster(?:ed)?|remastered version)(?:\s+\d{4})?\b|\b(?:radio|single|album|short|clean|explicit|original|mono|stereo|7"|7 inch|\d{4}(?: stereo)?)\s+(?:edit|version|mix)\b/gi;
 // Anything else in these words is a different recording than the one on the card.
 const OTHER_VERSION =
-  /\b(live|karaoke|instrumental|remix(?:es|ed)?|rmx|re-?mix|mix|dub|club|extended|rework(?:ed)?|vip|bootleg|mash-?up|medley|megamix|cover|tribute|acoustic|unplugged|stripped|demo|session|piano|orchestral|symphonic|lo-?fi|sped up|slowed|reverb|nightcore|8d|re-?recorded|re-?record|taylor'?s version|a ?cappella|rehearsal|reimagined|re-imagined|edit|(?:spanish|english|french|italian|german) version)\b/gi;
+  /\b(live|karaoke|instrumental|remix(?:es|ed)?|rmx|re-?mix|mix|dub|club|extended|rework(?:ed)?|vip|bootleg|mash-?up|medley|trip|megamix|cover|tribute|acoustic|unplugged|stripped|demo|session|piano|orchestral|symphonic|lo-?fi|sped up|slowed|reverb|nightcore|8d|re-?recorded|re-?record|taylor'?s version|a ?cappella|rehearsal|reimagined|re-imagined|edit|(?:spanish|english|french|italian|german) version)\b/gi;
 const OTHER_ALBUM =
   /\b(live|karaoke|remix(?:es|ed)?|mix(?:es|ed)?|club|tribute|cover|covers|instrumental|lullab(?:y|ies)|piano|acoustic|unplugged|in concert|reimagined|re-?recorded|taylor'?s version|sped up|slowed|workout)\b/gi;
 
@@ -215,6 +215,11 @@ const featured = (song) =>
     .map(normalize)
     .filter((a) => a && a !== normalize(song.artist));
 
+const withoutLabel = (text, label) => {
+  const at = label ? text.toLowerCase().indexOf(label.toLowerCase()) : -1;
+  return at < 0 ? text : text.slice(0, at) + ' ' + text.slice(at + label.length);
+};
+
 function scoreTrack(track, song) {
   const want = normalize(song.title);
   const got = normalize(track.name.split(' - ')[0]);
@@ -227,7 +232,9 @@ function scoreTrack(track, song) {
   else if (artists.some((a) => a.includes(wantArtist) || wantArtist.includes(a))) score += 3;
   if (featured(song).some((f) => artists.includes(f))) score += 1;
   // Remixes, live takes, re-recordings and the like never count as the song on the card.
-  if (otherVersion(track.name, song.title, OTHER_VERSION)) score -= 20;
+  // A few originals carry version words in their name ("Track Masters Remix"); those are fine,
+  // while every other remix of those songs is still out.
+  if (otherVersion(withoutLabel(track.name, song.original), song.title, OTHER_VERSION)) score -= 20;
   const album = track.album ?? {};
   if (otherVersion(album.name ?? '', song.title, OTHER_ALBUM)) score -= 4;
   if (album.album_type === 'compilation') score -= 1;
@@ -238,7 +245,9 @@ function scoreTrack(track, song) {
 }
 
 const trackCache = load(LS.trackCache, {});
-save('hitster.spotify.trackCache.v3', null); // older picks could be remixes; re-search them
+// Older picks could be remixes; re-search them.
+save('hitster.spotify.trackCache.v3', null);
+save('hitster.spotify.trackCache.v4', null);
 
 export async function findTrack(song) {
   if (trackCache[song.id]) return trackCache[song.id];

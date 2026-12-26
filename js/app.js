@@ -1,6 +1,6 @@
-import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=40';
-import * as G from './game.js?v=40';
-import * as S from './spotify.js?v=40';
+import { SONGS, ARTIST_COUNT, DECADES, decadeOf } from './songs.js?v=41';
+import * as G from './game.js?v=41';
+import * as S from './spotify.js?v=41';
 
 const app = document.getElementById('app');
 const SAVE_KEY = 'hitster.game';
